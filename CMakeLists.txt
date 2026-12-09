@@ -1,18 +1,6 @@
-cmake_minimum_required(VERSION 3.10 FATAL_ERROR)
+cmake_minimum_required(VERSION 3.13 FATAL_ERROR)
 
-project(zstr LANGUAGES CXX)
-
-if (${CMAKE_VERSION} VERSION_GREATER_EQUAL 3.12)
-  cmake_policy(SET CMP0074 NEW) # find_package uses <PackageName>_ROOT variables
-endif()
-
-if(${CMAKE_VERSION} VERSION_LESS 3.13)
-  message(WARNING
-    "Interface library targets are not well supported before cmake 3.13  .... "
-    "You may need to add \${ZSTR_INCLUDE_DIRS} to your include directories\n"
-    "target_include_directories(YourTarget PRIVATE \${ZSTR_INCLUDE_DIRS}) "
-  )
-endif()
+project(zstr VERSION 1.2.0 LANGUAGES CXX)
 
 # -- locate zlib
 
@@ -26,7 +14,11 @@ add_library(zstr::zstr ALIAS zstr)
 
 # -- set target properties
 
-target_include_directories(zstr INTERFACE "${PROJECT_SOURCE_DIR}/src")
+include(GNUInstallDirs)
+target_include_directories(zstr INTERFACE 
+  $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>
+  $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+)
 target_link_libraries(zstr INTERFACE ZLIB::ZLIB)
 target_compile_features(zstr INTERFACE cxx_std_11) # require c++11 flag
 
@@ -43,4 +35,35 @@ message(STATUS
           includes : ${ZSTR_INCLUDE_DIRS}
           libraries: ZLIB::ZLIB
           features : cxx_std_11"
+)
+
+include(CMakePackageConfigHelpers)
+set(CONFIG_INSTALL_DIR "${CMAKE_INSTALL_DATADIR}/cmake/zstr")
+install(TARGETS zstr
+  EXPORT zstrTargets
+  INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+)
+install(DIRECTORY "${PROJECT_SOURCE_DIR}/src/"
+  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+)
+install(EXPORT zstrTargets
+  FILE zstrTargets.cmake
+  NAMESPACE zstr::
+  DESTINATION ${CONFIG_INSTALL_DIR}
+)
+write_basic_package_version_file(
+  "${CMAKE_CURRENT_BINARY_DIR}/zstrConfigVersion.cmake"
+  VERSION ${PROJECT_VERSION}
+  COMPATIBILITY SameMajorVersion
+  ARCH_INDEPENDENT
+)
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/zstrConfig.cmake" "
+include(CMakeFindDependencyMacro)
+find_dependency(ZLIB 1.2.3 REQUIRED)
+include(\"\${CMAKE_CURRENT_LIST_DIR}/zstrTargets.cmake\")
+")
+install(FILES 
+  "${CMAKE_CURRENT_BINARY_DIR}/zstrConfig.cmake"
+  "${CMAKE_CURRENT_BINARY_DIR}/zstrConfigVersion.cmake"
+  DESTINATION ${CONFIG_INSTALL_DIR}
 )
